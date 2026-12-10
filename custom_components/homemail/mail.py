@@ -211,8 +211,9 @@ HEAD = "(UID RFC822.SIZE BODY.PEEK[]<0.60000>)"
 def summary(account: str, uid: str, raw: bytes, size: int = 0) -> dict[str, Any]:
     msg = email.message_from_bytes(raw)
     name, address = sender(msg)
+    reply_to = [a.lower() for _, a in getaddresses([header(msg, "Reply-To")]) if a]
     return {
-        "account": account, "uid": uid, "name": name, "address": address,
+        "account": account, "uid": uid, "name": name, "address": address, "reply_to": reply_to[0] if reply_to else address,
         "subject": header(msg, "Subject"), "date": date_iso(msg), "message_id": message_id(msg),
         "preview": preview(msg), "size": size, "attachment": msg.get_content_type() == "multipart/mixed",
     }
@@ -325,7 +326,11 @@ def read_message(cfg: dict, uid: str, mark: bool, folder: str = "INBOX") -> dict
                 cid[cid_header] = f"data:{kind};base64,{base64.b64encode(data).decode()}"
         if filename:
             data = p.get_payload(decode=True) or b""
-            attachments.append({"name": str(make_header(decode_header(filename))), "size": len(data), "type": kind})
+            attachments.append({"name": str(make_header(decode_header(filename))), "size": len(data), "type": kind,
+                                "cid": cid_header if kind.startswith("image/") else ""})
+    for a in attachments:  # logos and pictures shown in the message itself (cid:) are not attachments to the reader
+        c = a.pop("cid")
+        a["inline"] = bool(c and html_part and ("cid:" + c).lower() in html_part.lower())
     if html_part:
         h = html_part
         for pattern, repl in DANGEROUS:

@@ -5,7 +5,7 @@
 const CSP_ON = "default-src 'none'; img-src https: data:; style-src 'unsafe-inline' https:; font-src https: data:";
 const CSP_OFF = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:"; // remote images off
 const IC = {
-  back: "M15 6l-6 6 6 6", copy: "M9 9h11v11H9zM5 15H4V4h11v1", refresh: "M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5", search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5",
+  share: "M12 3v12M8 7l4-4 4 4M6 11H5v9h14v-9h-1", back: "M15 6l-6 6 6 6", copy: "M9 9h11v11H9zM5 15H4V4h11v1", refresh: "M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5", search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5",
   flag: "M5 21V4h12l-2 4 2 4H5", archive: "M3 4h18v4H3zM5 8v12h14V8M10 12h4", trashcan: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   seen: "M3 8l9 6 9-6M3 8v10h18V8M3 8l9-5 9 5", clip: "M20 11l-8 8a5 5 0 0 1-7-7l9-9a3 3 0 0 1 4 4l-9 9a1 1 0 0 1-2-2l8-8",
   reply: "M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z", compose: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
@@ -31,6 +31,7 @@ const T = {
     move_inbox: "Move to Inbox", archive_it: "Archive", delete_it: "Delete", delete_perm: "Delete permanently", reply: "Reply",
     reply_all: "Reply All", forward: "Forward", to: "To", cc: "Cc", from: "From", subject: "Subject", cancel: "Cancel",
     undo_send: "Undo send", undo_off: "Off", undo_s: "{n} seconds", undo: "Undo", sending_toast: "Sending…", too_late: "Already sent.",
+    more_atts: "{n} more", share: "Share",
     quote_head: "On {date}, {name} wrote:", quote_head_fwd: "Forwarded message:",
     send: "Send", attachment: "attachment", quote_forward: "The original message (with attachments) is included below.",
     quote_reply: "The original message is quoted below.", bcc_on: "Blind copy to yourself is on.", discard: "Discard draft?",
@@ -96,6 +97,7 @@ const T = {
     move_inbox: "Naar Inkomend", archive_it: "Archiveer", delete_it: "Verwijder", delete_perm: "Definitief verwijderen", reply: "Beantwoord",
     reply_all: "Allen beantwoorden", forward: "Stuur door", to: "Aan", cc: "Cc", from: "Van", subject: "Onderwerp", cancel: "Annuleer",
     undo_send: "Verzenden ongedaan maken", undo_off: "Uit", undo_s: "{n} seconden", undo: "Ongedaan maken", sending_toast: "Wordt verzonden…", too_late: "Al verzonden.",
+    more_atts: "nog {n}", share: "Deel",
     quote_head: "Op {date} schreef {name}:", quote_head_fwd: "Doorgestuurd bericht:",
     send: "Verstuur", attachment: "bijlage", quote_forward: "Het originele bericht (met bijlagen) wordt eronder meegestuurd.",
     quote_reply: "Het originele bericht wordt eronder geciteerd.", bcc_on: "Blinde kopie naar jezelf staat aan.", discard: "Concept weggooien?",
@@ -243,6 +245,7 @@ const CSS = `
 .mhead .subject { font-size:19px; font-weight:700; margin-top:8px; }
 .att { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .att span, .att button { display:inline-flex; align-items:center; gap:5px; font-size:13px; background:var(--fill); border:0; color:inherit; font-family:inherit; border-radius:8px; padding:5px 9px; } .att .ic { width:14px; height:14px; }
+.att button { cursor:pointer; max-width:100%; min-width:0; } .att .an { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; } .att .as { color:var(--grey); flex:none; } .att .more { color:var(--blue); } .att .sh { color:var(--blue); margin-left:-4px; } .att .sh[hidden] { display:none; }
 .att button { cursor:pointer; } .att button:disabled { opacity:.6; }
 .attrow { flex-wrap:wrap; } .attrow .chip { display:inline-flex; align-items:center; gap:6px; font-size:13px; background:var(--fill); border-radius:8px; padding:5px 9px; }
 .attrow .chip b { font-weight:400; color:var(--grey); } .attrow .chip .x { border:0; background:transparent; color:var(--grey); font-size:15px; padding:0 0 0 2px; cursor:pointer; }
@@ -739,11 +742,15 @@ class HomemailApp extends HTMLElement {
         const bin = atob(r.data), buf = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
         parts.push(buf); offset += buf.length;
-        btn.textContent = `${r.name} · ${Math.min(100, Math.round((offset / Math.max(1, r.size)) * 100))}%`;
+        btn.querySelector(".as").textContent = `${Math.min(100, Math.round((offset / Math.max(1, r.size)) * 100))}%`;
       } while (!r.eof);
-      btn._url = URL.createObjectURL(new Blob(parts, { type: r.type }));
+      btn._file = new File(parts, r.name, { type: r.type });
+      btn._url = URL.createObjectURL(btn._file);
       btn._name = r.name;
-      btn.innerHTML = label.replace(/·.*$/, "") + `· ${this.t("tap_open")}`;
+      btn.innerHTML = label;
+      btn.querySelector(".as").textContent = this.t("tap_open");
+      const sh = btn.nextElementSibling;
+      if (sh?.dataset.share !== undefined && navigator.canShare?.({ files: [btn._file] })) sh.hidden = false;
     } catch (e) {
       btn.innerHTML = label;
       this._toast(this.t("attach_failed", { e: this._errText(e) }));
@@ -755,7 +762,11 @@ class HomemailApp extends HTMLElement {
   _renderReader() {
     const el = this._root.getElementById("reader"), m = this._open;
     if (!m) { el.innerHTML = `<div class="empty">${this.t("no_selection")}</div>`; return; }
-    const att = (m.attachments || []).map((b, i) => `<button type="button" data-att="${i}">${svg(IC.clip)}${esc(b.name || this.t("attachment"))} · ${this._size(b.size)}</button>`).join("");
+    // pictures shown in the message itself (logos in a signature) are not listed; long lists fold up after 3
+    const real = (m.attachments || []).map((b, i) => [b, i]).filter(([b]) => !b.inline);
+    const shown = this._attAll === this._key(m) ? real : real.slice(0, 3);
+    const att = shown.map(([b, i]) => `<button type="button" data-att="${i}">${svg(IC.clip)}<span class="an">${esc(b.name || this.t("attachment"))}</span><span class="as">${this._size(b.size)}</span></button><button type="button" class="sh" data-share="${i}" title="${this.t("share")}" hidden>${svg(IC.share)}</button>`).join("")
+      + (real.length > shown.length ? `<button type="button" class="more" data-attmore>${this.t("more_atts", { n: real.length - shown.length })}</button>` : "");
     const ready = !m.loading && !m.error;
     const out = this._view.kind === "junk" || this._view.kind === "trash";
     el.innerHTML = `
@@ -778,6 +789,12 @@ class HomemailApp extends HTMLElement {
     el.querySelectorAll("[data-a]").forEach((b) => (b.onclick = () => this._toolbar(b.dataset.a)));
     el.querySelector("#reply").onclick = (e) => { e.stopPropagation(); this._replyMenu(el.querySelector(".bar")); };
     el.querySelectorAll("[data-att]").forEach((b) => (b.onclick = () => this._attachment(m, Number(b.dataset.att), b)));
+    // share sheet (iPhone: Save to Files, AirDrop, ...): only once the file is here, iOS wants it straight from the tap
+    el.querySelectorAll("[data-share]").forEach((b) => (b.onclick = () => {
+      const f = el.querySelector(`[data-att="${b.dataset.share}"]`)?._file;
+      if (f) navigator.share({ files: [f], title: f.name }).catch(() => {});
+    }));
+    const more = el.querySelector("[data-attmore]"); if (more) more.onclick = () => { this._attAll = this._key(m); this._renderReader(); };
     const frame = el.querySelector("#frame");
     if (frame) {
       const csp = this._set.images === false ? CSP_OFF : CSP_ON;
