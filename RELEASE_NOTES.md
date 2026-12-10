@@ -1,3 +1,16 @@
+### Home-mail 0.3.1
+
+**New**
+- **Share an attachment**: once an attachment is downloaded, a share button appears next to it. On the iPhone it opens the share sheet, so you can *Save to Files*, AirDrop it or open it in another app.
+
+**Fixed**
+- **Notifications stayed on the phone when you read the message in another app** (for example Apple Mail). Home-mail noticed the message was read but did not take the notification away on the Companion app. It does now.
+- **Replying from a notification** went to the sender's address instead of the reply address (Reply-To), which is often different for shops and newsletters.
+- **Logos in a signature were listed as attachments** (image001.png and so on). Pictures shown in the message itself are no longer listed; long file names are cut off on one line, and more than three attachments fold up behind *N more*.
+
+**After updating**
+- Restart Home Assistant and open the web app once.
+
 ### Home-mail 0.3.0
 
 Thank you to everyone who reported problems and thought along. Home-mail 0.3.0 is the first stable version with everything from the 0.3.0 betas.
